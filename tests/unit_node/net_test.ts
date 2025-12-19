@@ -152,6 +152,47 @@ Deno.test("[node/net] connection event has socket value", async () => {
   await Promise.all([deferred.promise, deferred2.promise]);
 });
 
+
+Deno.test("[node/net] pauseOnConnect readable emits data", async () => {
+  const done = Promise.withResolvers<void>()
+  const timeoutId = setTimeout(() => {
+    done.reject(new Error("timeout"))
+  }, 2000)
+
+  const server = net.createServer({ pauseOnConnect: true }, (socket) => {
+    const finish = (buf: Buffer | null) => {
+      assert(buf != null)
+      assertEquals(buf[0], "G".charCodeAt(0))
+      socket.end()
+      server.close(() => done.resolve())
+    }
+
+    const buf = socket.read(1)
+    if (buf == null) {
+      socket.once("readable", () => {
+        finish(socket.read(1))
+      })
+    } else {
+      finish(buf)
+    }
+  })
+
+  server.listen(() => {
+    const { port } = server.address() as net.AddressInfo
+    const client = net.connect(port, "127.0.0.1", () => {
+      client.write("G")
+      client.end()
+    })
+  })
+
+  try {
+    await done.promise
+  } finally {
+    clearTimeout(timeoutId)
+    server.close()
+  }
+})
+
 /// We need to make sure that any shared buffers are never used concurrently by two reads.
 // https://github.com/denoland/deno/issues/20188
 Deno.test("[node/net] multiple Sockets should get correct server data", async () => {

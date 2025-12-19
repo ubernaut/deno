@@ -1268,9 +1268,7 @@ export function Socket(options) {
 
   if (this._handle && options.readable !== false) {
     if (options.pauseOnCreate) {
-      this._handle.reading = false;
-      this._handle.readStop();
-      this.readableFlowing = false;
+      this.pause();
     } else if (!options.manualStart) {
       this.read(0);
     }
