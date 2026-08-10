@@ -299,7 +299,18 @@ pub fn get_or_init_instance(
         backends,
         flags: wgpu_types::InstanceFlags::from_build_config(),
         memory_budget_thresholds: wgpu_types::MemoryBudgetThresholds {
-          for_resource_creation: Some(97),
+          // Disabled: wgpu-hal's resource-creation budget check refuses an
+          // allocation when *any* DEVICE_LOCAL heap is near its budget, not
+          // just the heap the allocation would land in. On discrete GPUs
+          // without Resizable BAR the 256 MiB host-visible BAR heap is also
+          // DEVICE_LOCAL and normal desktop use keeps it near its budget, so
+          // with a threshold set, effectively every GPU-only buffer/texture
+          // creation fails with "Not enough memory left" while >90% of VRAM
+          // is free. The allocator never places GPU-only resources in that
+          // heap; the check considering it is a false positive.
+          // See https://github.com/gfx-rs/wgpu/blob/wgpu-hal-v29.0.3/wgpu-hal/src/vulkan/device.rs
+          // (`error_if_would_oom_on_resource_allocation`).
+          for_resource_creation: None,
           for_device_loss: Some(99),
         },
         backend_options: wgpu_types::BackendOptions {
